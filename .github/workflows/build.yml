@@ -1,0 +1,37 @@
+name: Compilar VST3
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v5
+      - run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+      - run: cmake --build build --config Release --target DualDissonance_VST3 --parallel
+      - run: choco install innosetup -y --no-progress
+      - name: Crear instalador
+        shell: pwsh
+        run: |
+          @'
+          [Setup]
+          AppName=DUAL DISSONANCE
+          AppVersion=0.1.0
+          DefaultDirName={autopf}\Dual Dissonance
+          DisableDirPage=yes
+          ArchitecturesAllowed=x64compatible
+          ArchitecturesInstallIn64BitMode=x64compatible
+          OutputDir=installer
+          OutputBaseFilename=DUAL_DISSONANCE_Instalador
+
+          [Files]
+          Source: "build\DualDissonance_artefacts\Release\VST3\DUAL DISSONANCE.vst3\*"; DestDir: "{commoncf64}\VST3\DUAL DISSONANCE.vst3"; Flags: recursesubdirs ignoreversion
+          '@ | Set-Content installer.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss
+      - uses: actions/upload-artifact@v6
+        with:
+          name: DUAL-DISSONANCE-Instalador
+          path: installer/*.exe
+          if-no-files-found: error
